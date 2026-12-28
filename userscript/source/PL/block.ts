@@ -106,7 +106,10 @@ export function HidePL2Skeleton(): void {
   const Style = document.createElement('style')
   Style.textContent = [
     'table.iRcld58c, div:has(> table.iRcld58c) { display: none !important; }',
-    '.zq7kre4P { min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }'
+    '.zq7kre4P { min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }',
+    '.YUl6JAHD { height: auto !important; margin-top: 0 !important; margin-bottom: 0 !important; }',
+    '.EfL2S43B:empty { min-height: 0 !important; margin-bottom: 0 !important; }',
+    '.qURIaMjf.cyPpkMei:has(#_gad_sidebar:empty) { height: auto !important; }'
   ].join('\n')
   document.head.appendChild(Style)
 }
