@@ -104,6 +104,9 @@ export function PL2BlockHook(Eve: CustomEvent<MethodCallDetailOf<typeof window, 
 
 export function HidePL2Skeleton(): void {
   const Style = document.createElement('style')
-  Style.textContent = 'table.iRcld58c, div:has(> table.iRcld58c) { display: none !important; }'
+  Style.textContent = [
+    'table.iRcld58c, div:has(> table.iRcld58c) { display: none !important; }',
+    '.zq7kre4P { min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }'
+  ].join('\n')
   document.head.appendChild(Style)
 }
