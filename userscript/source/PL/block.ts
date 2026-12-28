@@ -9,6 +9,15 @@ const NamuTokenKey = [
 ]
 const NamuTokenHeaderLength = 18
 const PL2PathPrefix = '/api/pl2/'
+const PL2SkeletonAttribute = 'data-namulink-pl2-skeleton'
+const CollapseStyleProperties = [
+  ['height', 'auto'],
+  ['min-height', '0'],
+  ['padding-top', '0'],
+  ['padding-bottom', '0'],
+  ['margin-top', '0'],
+  ['margin-bottom', '0']
+] as const
 
 function DecodeNamuBase64(Encoded: string): Uint8Array | null {
   const Output: number[] = []
@@ -102,14 +111,96 @@ export function PL2BlockHook(Eve: CustomEvent<MethodCallDetailOf<typeof window, 
   if (IsPL2Request(GetRequestURL(Input), GlobalScope.location.href)) Eve.preventDefault()
 }
 
+function HasVisibleContent(Element: HTMLElement): boolean {
+  if (Element.innerText.trim() !== '') return true
+  return Element.querySelector('img, iframe, video, canvas, svg') !== null
+}
+
+function SetCollapsedStyle(Element: HTMLElement): void {
+  for (const [Property, Value] of CollapseStyleProperties) {
+    if (Element.style.getPropertyValue(Property) === Value) continue
+    Element.style.setProperty(Property, Value, 'important')
+  }
+}
+
+function ZeroReservedSpace(Element: HTMLElement): void {
+  const Style = getComputedStyle(Element)
+  if (parseFloat(Style.minHeight) <= 0) return
+  if (Element.style.getPropertyValue('min-height') !== '0') {
+    Element.style.setProperty('min-height', '0', 'important')
+  }
+  if (parseFloat(Style.paddingTop) > 0 && Element.style.getPropertyValue('padding-top') !== '0') {
+    Element.style.setProperty('padding-top', '0', 'important')
+  }
+  if (parseFloat(Style.paddingBottom) > 0 && Element.style.getPropertyValue('padding-bottom') !== '0') {
+    Element.style.setProperty('padding-bottom', '0', 'important')
+  }
+}
+
+function CollapseEmptyAncestors(Start: HTMLElement, ZeroOnFirstNonEmpty: boolean): void {
+  let Current: HTMLElement | null = Start
+  while (Current !== null && Current.tagName !== 'ARTICLE') {
+    if (HasVisibleContent(Current)) {
+      if (ZeroOnFirstNonEmpty) ZeroReservedSpace(Current)
+      break
+    }
+    SetCollapsedStyle(Current)
+    Current = Current.parentElement
+  }
+}
+
+function MarkPL2Skeletons(Root: ParentNode): void {
+  for (const Table of Root.querySelectorAll('article table')) {
+    if (!(Table instanceof HTMLTableElement)) continue
+    if (Table.hasAttribute(PL2SkeletonAttribute)) continue
+    if (Table.textContent.trim() !== '') continue
+    if (Table.querySelector('img, iframe, video, canvas, svg, a') !== null) continue
+    if (Table.querySelector('span') === null) continue
+    if (Table.querySelector('table') === null) continue
+    if (Table.parentElement?.closest('table') !== null) continue
+
+    Table.setAttribute(PL2SkeletonAttribute, '')
+    CollapseEmptyAncestors(Table.parentElement ?? Table, true)
+  }
+}
+
+function CollapseEmptyAdSlots(Root: ParentNode): void {
+  for (const Slot of Root.querySelectorAll('[id^="_gad_"]')) {
+    if (!(Slot instanceof HTMLElement)) continue
+    if (HasVisibleContent(Slot)) continue
+    CollapseEmptyAncestors(Slot, false)
+  }
+
+  for (const Article of Root.querySelectorAll('article')) {
+    for (const Child of Article.querySelectorAll(':scope > div')) {
+      if (!(Child instanceof HTMLElement)) continue
+      if (HasVisibleContent(Child)) continue
+      SetCollapsedStyle(Child)
+    }
+  }
+}
+
+export function CollapseAdWhitespace(): void {
+  MarkPL2Skeletons(document)
+  CollapseEmptyAdSlots(document)
+}
+
 export function HidePL2Skeleton(): void {
   const Style = document.createElement('style')
-  Style.textContent = [
-    'table.iRcld58c, div:has(> table.iRcld58c) { display: none !important; }',
-    '.zq7kre4P { min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }',
-    '.YUl6JAHD { height: auto !important; margin-top: 0 !important; margin-bottom: 0 !important; }',
-    '.EfL2S43B:empty { min-height: 0 !important; margin-bottom: 0 !important; }',
-    '.qURIaMjf.cyPpkMei:has(#_gad_sidebar:empty) { height: auto !important; }'
-  ].join('\n')
+  Style.textContent = `[${PL2SkeletonAttribute}] { display: none !important; }`
   document.head.appendChild(Style)
+
+  let Scheduled = false
+  const Run = (): void => {
+    Scheduled = false
+    CollapseAdWhitespace()
+  }
+  const Schedule = (): void => {
+    if (Scheduled) return
+    Scheduled = true
+    requestAnimationFrame(Run)
+  }
+
+  Run()
+  new MutationObserver(Schedule).observe(document.documentElement, { childList: true, subtree: true })
 }
