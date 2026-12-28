@@ -13,6 +13,7 @@ type unsafeWindow = typeof window
 declare const unsafeWindow: unsafeWindow
 
 import { PL2AdvertHook } from './PL/advert.js'
+import { PL2BlockHook, HidePL2Skeleton } from './PL/block.js'
 import { PL2PlaceholderHook } from './PL/placeholder.js'
 import { AttachEventListenerToMethod } from './event-attacher.js'
 
@@ -27,9 +28,16 @@ function FindPlaceholderOfPL2AdvertContainer(CurrentParent: HTMLElement, Advert:
   return (MarginTopValue > 10 || MarginBottomValue > 10) && CurrentParent.innerText.trim() === Advert.innerText.trim()
 }
 
+AttachEventListenerToMethod(PL2BlockHook, 'fetch', Win)
 AttachEventListenerToMethod(PL2PlaceholderHook, 'fetch', Win)
 
+Win.addEventListener('unhandledrejection', (Event) => {
+  const Reason = Event.reason as Record<string, unknown> | null
+  if (Reason?.['name'] === 'AbortError' && Reason['message'] === 'Canceled by hook') Event.preventDefault()
+})
+
 document.addEventListener('DOMContentLoaded', () => {
+  HidePL2Skeleton()
   const PL2Observer = new MutationObserver((Muation) => PL2AdvertHook(Win, FindPlaceholderOfPL2AdvertContainer))
-  PL2Observer.observe(document.querySelector('#app')!, { childList: true, subtree: true, attributes: true })
+  PL2Observer.observe(document.querySelector('#app') ?? document.documentElement, { childList: true, subtree: true, attributes: true })
 })
